@@ -239,6 +239,16 @@ window.CodeForgeCommunity = (function () {
         payload = event && event.data ? JSON.parse(event.data) : {};
       } catch (_) {}
 
+      // Broadcast live update to other modules (Problems, Role, etc.)
+      try {
+        window.dispatchEvent(new CustomEvent('codeforge:live-update', { detail: payload }));
+      } catch (_) {}
+
+      const evtType = String(payload.eventType || '');
+      if (evtType.startsWith('PROBLEM_') || evtType === 'USER_ROLE_UPDATED') {
+        return;
+      }
+
       // Immediately prune deleted discussions from memory & localStorage cache
       const deletedId = payload.eventType === 'DISCUSSION_DELETED'
         ? payload.id

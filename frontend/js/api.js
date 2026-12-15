@@ -104,7 +104,11 @@ window.CodeForgeAPI = (function () {
         console.warn("Failed to fetch problems from API, using fallback.", e);
       }
     }
-    return CodeForgeData.problems;
+    const requestedTab = typeof params === 'string' ? params : (params && params.tab ? params.tab : 'all');
+    const fallbackList = (window.CodeForgeData && Array.isArray(window.CodeForgeData.problems)) ? window.CodeForgeData.problems : [];
+    if (requestedTab === 'my') return fallbackList.filter(p => !!p.isMine);
+    if (requestedTab === 'saved') return fallbackList.filter(p => !!p.saved);
+    return fallbackList;
   }
 
   // Run code against test cases

@@ -15,6 +15,8 @@ import com.codeforge.repository.DiscussionRepository;
 import com.codeforge.repository.DiscussionReplyUpvoteRepository;
 import com.codeforge.repository.DiscussionUpvoteRepository;
 import com.codeforge.repository.ExerciseRepository;
+import com.codeforge.repository.SavedExerciseRepository;
+import com.codeforge.repository.SubmissionRepository;
 import com.codeforge.repository.PageVisitLogRepository;
 import com.codeforge.repository.SubmissionRepository;
 import com.codeforge.repository.UserLoginLogRepository;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +45,8 @@ public class AdminService {
 
         private final UserRepository userRepository;
         private final ExerciseRepository exerciseRepository;
+        private final SavedExerciseRepository savedExerciseRepository;
+        private final SubmissionRepository submissionRepository;
         private final DiscussionRepository discussionRepository;
         private final DiscussionReplyRepository discussionReplyRepository;
         private final DiscussionUpvoteRepository discussionUpvoteRepository;
@@ -123,11 +128,16 @@ public class AdminService {
                 exercise.setModerationStatus("APPROVED");
                 exercise.setRejectionReason(null);
                 exerciseRepository.save(exercise);
+                exerciseRepository.flush();
 
-                moderationEventService.notifyAdminModeration("PROBLEM_APPROVED", Map.of(
-                                "id", exercise.getId(),
-                                "title", exercise.getTitle() != null ? exercise.getTitle() : ""
-                ));
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("id", exercise.getId());
+                payload.put("title", exercise.getTitle() != null ? exercise.getTitle() : "");
+                if (exercise.getAuthor() != null) {
+                        payload.put("authorId", exercise.getAuthor().getId());
+                }
+                moderationEventService.notifyAdminModeration("PROBLEM_APPROVED", payload);
+                moderationEventService.notifyCommunityUpdate("PROBLEM_APPROVED", payload);
         }
 
         /**
@@ -138,14 +148,24 @@ public class AdminService {
                 Exercise exercise = exerciseRepository.findById(id)
                                 .orElseThrow(() -> ApiException.notFound("Problem not found: " + id));
 
-                exercise.setModerationStatus("REJECTED");
-                exercise.setRejectionReason(reason != null ? reason.trim() : "Does not meet guidelines.");
-                exerciseRepository.save(exercise);
+                String title = exercise.getTitle() != null ? exercise.getTitle() : "";
+                Long authorId = exercise.getAuthor() != null ? exercise.getAuthor().getId() : null;
 
-                moderationEventService.notifyAdminModeration("PROBLEM_REJECTED", Map.of(
-                                "id", exercise.getId(),
-                                "title", exercise.getTitle() != null ? exercise.getTitle() : ""
-                ));
+                // Permanently remove rejected pending problem (matching Discussion Reject/Remove behavior)
+                savedExerciseRepository.deleteByExerciseId(id);
+                submissionRepository.deleteByExerciseId(id);
+                exerciseRepository.delete(exercise);
+                exerciseRepository.flush();
+
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("id", id);
+                payload.put("title", title);
+                payload.put("reason", reason != null ? reason.trim() : "Does not meet guidelines.");
+                if (authorId != null) {
+                        payload.put("authorId", authorId);
+                }
+                moderationEventService.notifyAdminModeration("PROBLEM_REJECTED", payload);
+                moderationEventService.notifyCommunityUpdate("PROBLEM_REJECTED", payload);
         }
 
         /**
@@ -220,6 +240,13 @@ public class AdminService {
                 String normalizedRole = "Admin".equalsIgnoreCase(role) ? "Admin" : "Learner";
                 user.setRole(normalizedRole);
                 userRepository.save(user);
+
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("userId", user.getId());
+                payload.put("username", user.getUsername() != null ? user.getUsername() : "");
+                payload.put("role", normalizedRole);
+                moderationEventService.notifyAdminModeration("USER_ROLE_UPDATED", payload);
+                moderationEventService.notifyCommunityUpdate("USER_ROLE_UPDATED", payload);
         }
 
         private AdminDto.PendingProblemDto toPendingProblemDto(Exercise e) {

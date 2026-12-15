@@ -91,6 +91,77 @@ window.CodeForgeApp = (function () {
     updateDashboardForUser();
     handleRoute(getCurrentRoute());
 
+    // Real-time SSE sync for Problems & User Role changes from Admin Panel
+    window.addEventListener('codeforge:live-update', (ev) => {
+      const payload = (ev && ev.detail) || {};
+      const type = String(payload.eventType || '');
+
+      if (type === 'PROBLEM_REJECTED' || type === 'PROBLEM_DELETED') {
+        const removedId = payload.id;
+        if (removedId !== undefined && removedId !== null) {
+          CodeForgeData.problems = (CodeForgeData.problems || []).filter(p => String(p.id) !== String(removedId));
+          updateLibraryStats();
+          renderProblemTable();
+          if (typeof renderNotificationDropdown === 'function') renderNotificationDropdown();
+          const hash = window.location.hash || '';
+          if (hash === `#problem/${removedId}` || hash.startsWith(`#problem/${removedId}/`)) {
+            showToast('This problem was removed by an administrator.', 'warn');
+            navigate('practice');
+          }
+        }
+        if (window.CodeForgeAPI && CodeForgeAPI.getProblems) {
+          CodeForgeAPI.getProblems({ tab: 'all' }).then(apiProblems => {
+            if (Array.isArray(apiProblems) && CodeForgeAPI.isOnline && CodeForgeAPI.isOnline()) {
+              CodeForgeData.problems = apiProblems.map(p => ({
+                ...p,
+                isMine: !!p.isMine,
+                starterCode: p.starterCode || { python: '# Write your solution here\n' }
+              }));
+              updateLibraryStats();
+              renderProblemTable();
+              if (typeof renderNotificationDropdown === 'function') renderNotificationDropdown();
+            }
+          }).catch(() => {});
+        }
+      } else if (type === 'PROBLEM_APPROVED') {
+        const approvedId = payload.id;
+        if (approvedId !== undefined && approvedId !== null) {
+          const existing = (CodeForgeData.problems || []).find(p => String(p.id) === String(approvedId));
+          if (existing) {
+            existing.moderationStatus = 'APPROVED';
+            existing.rejectionReason = null;
+          }
+        }
+        if (window.CodeForgeAPI && CodeForgeAPI.getProblems) {
+          CodeForgeAPI.getProblems({ tab: 'all' }).then(apiProblems => {
+            if (Array.isArray(apiProblems) && CodeForgeAPI.isOnline && CodeForgeAPI.isOnline()) {
+              CodeForgeData.problems = apiProblems.map(p => ({
+                ...p,
+                isMine: !!p.isMine,
+                starterCode: p.starterCode || { python: '# Write your solution here\n' }
+              }));
+              updateLibraryStats();
+              renderProblemTable();
+              if (typeof renderNotificationDropdown === 'function') renderNotificationDropdown();
+            }
+          }).catch(() => {});
+        }
+      } else if (type === 'USER_ROLE_UPDATED') {
+        try {
+          const raw = localStorage.getItem('codeforge_user');
+          if (raw) {
+            const u = JSON.parse(raw);
+            if (u && (String(u.id) === String(payload.userId) || (payload.username && u.username === payload.username))) {
+              u.role = payload.role;
+              localStorage.setItem('codeforge_user', JSON.stringify(u));
+              updateAuthUI();
+              showToast(`Your account role was updated to ${payload.role}.`, 'info');
+            }
+          }
+        } catch (_) {}
+      }
+    });
+
     // Initialize child modules
     if (window.CodeForgeIDE) CodeForgeIDE.init();
     if (window.CodeForgeEditor) CodeForgeEditor.init();
@@ -1813,8 +1884,8 @@ window.CodeForgeApp = (function () {
       if (window.CodeForgeAPI && CodeForgeAPI.getProblems) {
         CodeForgeAPI.getProblems({ tab }).then(apiProblems => {
           if (Array.isArray(apiProblems)) {
-            if (tab === 'my') {
-              const myIds = new Set(apiProblems.map(ap => ap.id));
+            if (tab === 'my' && CodeForgeAPI.isOnline && CodeForgeAPI.isOnline()) {
+              const myIds = new Set(apiProblems.filter(ap => ap.isMine).map(ap => ap.id));
               CodeForgeData.problems.forEach(p => { p.isMine = myIds.has(p.id); });
             }
             apiProblems.forEach(ap => {

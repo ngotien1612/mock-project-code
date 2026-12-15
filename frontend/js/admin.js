@@ -239,10 +239,13 @@
         payload = event && event.data ? JSON.parse(event.data) : {};
       } catch (_) {}
 
-      await Promise.all([loadStats(), loadModerationQueue()]);
+      const type = payload.eventType || '';
+      const tasks = [loadStats(), loadModerationQueue()];
+      if (type.startsWith('FEEDBACK_')) tasks.push(loadFeedbacks());
+      if (type === 'USER_ROLE_UPDATED') tasks.push(loadUsers());
+      await Promise.all(tasks);
 
       if (window.CodeForgeApp && typeof CodeForgeApp.showToast === 'function') {
-        const type = payload.eventType || '';
         if (type === 'DISCUSSION_SUBMITTED') {
           CodeForgeApp.showToast(
             `New pending discussion from ${payload.author || 'Learner'}: ${payload.title || 'Untitled'}`,
@@ -256,6 +259,11 @@
         } else if (type === 'REPORT_SUBMITTED') {
           CodeForgeApp.showToast(
             `New community report from ${payload.author || 'Learner'}: ${payload.reason || 'Flagged content'}`,
+            'info'
+          );
+        } else if (type === 'FEEDBACK_SUBMITTED') {
+          CodeForgeApp.showToast(
+            `New feedback from ${payload.author || 'Learner'}: ${payload.subject || 'General Feedback'}`,
             'info'
           );
         }
