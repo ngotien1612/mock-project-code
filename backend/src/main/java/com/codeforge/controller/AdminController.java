@@ -71,8 +71,8 @@ public class AdminController {
     @PostMapping("/problems/{id}/reject")
     public ResponseEntity<Map<String, Object>> rejectProblem(
             @PathVariable Long id,
-            @Valid @RequestBody AdminDto.RejectRequest request) {
-        adminService.rejectProblem(id, request.getReason());
+            @RequestBody(required = false) AdminDto.RejectRequest request) {
+        adminService.rejectProblem(id, request != null ? request.getReason() : "");
         return ResponseEntity.ok(Map.of("success", true, "message", "Problem rejected."));
     }
 
@@ -91,8 +91,8 @@ public class AdminController {
     @PostMapping("/discussions/{id}/reject")
     public ResponseEntity<Map<String, Object>> rejectDiscussion(
             @PathVariable Long id,
-            @Valid @RequestBody AdminDto.RejectRequest request) {
-        adminService.rejectDiscussion(id, request.getReason());
+            @RequestBody(required = false) AdminDto.RejectRequest request) {
+        adminService.rejectDiscussion(id, request != null ? request.getReason() : "");
         return ResponseEntity.ok(Map.of("success", true, "message", "Discussion rejected."));
     }
 

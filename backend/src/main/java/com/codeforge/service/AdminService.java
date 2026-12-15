@@ -148,6 +148,8 @@ public class AdminService {
 
                 String title = exercise.getTitle() != null ? exercise.getTitle() : "";
                 Long authorId = exercise.getAuthor() != null ? exercise.getAuthor().getId() : null;
+                String authorUsername = (exercise.getAuthor() != null && exercise.getAuthor().getUsername() != null)
+                                ? exercise.getAuthor().getUsername() : "";
 
                 // Permanently remove rejected pending problem (matching Discussion Reject/Remove behavior)
                 savedExerciseRepository.deleteByExerciseId(id);
@@ -158,9 +160,12 @@ public class AdminService {
                 Map<String, Object> payload = new LinkedHashMap<>();
                 payload.put("id", id);
                 payload.put("title", title);
-                payload.put("reason", reason != null ? reason.trim() : "Does not meet guidelines.");
+                payload.put("reason", reason != null ? reason.trim() : "");
                 if (authorId != null) {
                         payload.put("authorId", authorId);
+                }
+                if (!authorUsername.isEmpty()) {
+                        payload.put("authorUsername", authorUsername);
                 }
                 moderationEventService.notifyAdminModeration("PROBLEM_REJECTED", payload);
                 moderationEventService.notifyCommunityUpdate("PROBLEM_REJECTED", payload);
@@ -403,6 +408,9 @@ public class AdminService {
                 Discussion discussion = discussionRepository.findById(id)
                                 .orElseThrow(() -> ApiException.notFound("Discussion not found: " + id));
                 String title = discussion.getTitle() != null ? discussion.getTitle() : "";
+                Long authorId = discussion.getAuthor() != null ? discussion.getAuthor().getId() : null;
+                String authorUsername = (discussion.getAuthor() != null && discussion.getAuthor().getUsername() != null)
+                                ? discussion.getAuthor().getUsername() : "";
                 if (discussion.getReplies() != null) {
                         for (DiscussionReply rep : discussion.getReplies()) {
                                 discussionReplyUpvoteRepository.deleteByReplyId(rep.getId());
@@ -414,11 +422,16 @@ public class AdminService {
                 discussionRepository.delete(discussion);
                 discussionRepository.flush();
 
-                Map<String, Object> payload = Map.of(
-                                "id", id,
-                                "title", title,
-                                "status", "DELETED"
-                );
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("id", id);
+                payload.put("title", title);
+                payload.put("status", "DELETED");
+                if (authorId != null) {
+                        payload.put("authorId", authorId);
+                }
+                if (!authorUsername.isEmpty()) {
+                        payload.put("authorUsername", authorUsername);
+                }
                 moderationEventService.notifyAdminModeration("DISCUSSION_DELETED", payload);
                 moderationEventService.notifyCommunityUpdate("DISCUSSION_DELETED", payload);
         }

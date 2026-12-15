@@ -91,24 +91,49 @@ window.CodeForgeApp = (function () {
     updateDashboardForUser();
     handleRoute(getCurrentRoute());
 
-    // Real-time SSE sync for Problems & User Role changes from Admin Panel
+    // Real-time SSE sync for Problems, Discussions, Rejection Notifications & User Role
+    const isCurrentAuthor = (payload) => {
+      const u = getStoredUser();
+      if (!u) return false;
+      if (payload.authorId !== undefined && payload.authorId !== null && u.id !== undefined && String(u.id) === String(payload.authorId)) {
+        return true;
+      }
+      if (payload.authorUsername && u.username && String(u.username).toLowerCase() === String(payload.authorUsername).toLowerCase()) {
+        return true;
+      }
+      return false;
+    };
+
     window.addEventListener('codeforge:live-update', (ev) => {
       const payload = (ev && ev.detail) || {};
       const type = String(payload.eventType || '');
 
       if (type === 'PROBLEM_REJECTED' || type === 'PROBLEM_DELETED') {
         const removedId = payload.id;
+        const wasMine = isCurrentAuthor(payload) || (CodeForgeData.problems || []).some(p => String(p.id) === String(removedId) && p.isMine);
         if (removedId !== undefined && removedId !== null) {
           CodeForgeData.problems = (CodeForgeData.problems || []).filter(p => String(p.id) !== String(removedId));
           updateLibraryStats();
           renderProblemTable();
-          if (typeof renderNotificationDropdown === 'function') renderNotificationDropdown();
           const hash = window.location.hash || '';
           if (hash === `#problem/${removedId}` || hash.startsWith(`#problem/${removedId}/`)) {
-            showToast('This problem was removed by an administrator.', 'warn');
-            navigate('practice');
+            showToast('This problem was rejected by an administrator.', 'warn');
+            navigate('library');
           }
         }
+        if (wasMine) {
+          const title = payload.title || `Problem #${removedId}`;
+          const reasonText = payload.reason ? `Reason: ${payload.reason}` : 'Your problem submission was rejected by an administrator.';
+          pushUserNotification({
+            title: `Problem "${title}" was rejected`,
+            sub: reasonText,
+            badge: 'Rejected',
+            color: 'rose',
+            route: 'library'
+          });
+          showToast(`Your problem "${title}" was rejected.${payload.reason ? ' Reason: ' + payload.reason : ''}`, 'warn');
+        }
+        renderNotificationsList();
         if (window.CodeForgeAPI && CodeForgeAPI.getProblems) {
           CodeForgeAPI.getProblems({ tab: 'all' }).then(apiProblems => {
             if (Array.isArray(apiProblems) && CodeForgeAPI.isOnline && CodeForgeAPI.isOnline()) {
@@ -119,9 +144,22 @@ window.CodeForgeApp = (function () {
               }));
               updateLibraryStats();
               renderProblemTable();
-              if (typeof renderNotificationDropdown === 'function') renderNotificationDropdown();
+              renderNotificationsList();
             }
           }).catch(() => {});
+        }
+      } else if (type === 'DISCUSSION_DELETED' || type === 'DISCUSSION_REJECTED') {
+        if (isCurrentAuthor(payload)) {
+          const title = payload.title || `Discussion #${payload.id || ''}`;
+          pushUserNotification({
+            title: `Discussion "${title}" was rejected`,
+            sub: 'Your community post was rejected/removed by an administrator.',
+            badge: 'Rejected',
+            color: 'rose',
+            route: 'community'
+          });
+          showToast(`Your discussion "${title}" was rejected by an administrator.`, 'warn');
+          renderNotificationsList();
         }
       } else if (type === 'PROBLEM_APPROVED') {
         const approvedId = payload.id;
@@ -132,6 +170,17 @@ window.CodeForgeApp = (function () {
             existing.rejectionReason = null;
           }
         }
+        if (isCurrentAuthor(payload)) {
+          const title = payload.title || `Problem #${approvedId}`;
+          pushUserNotification({
+            title: `Problem "${title}" was approved`,
+            sub: 'Your problem is now live in the CodeForge Problem Library.',
+            badge: 'Approved',
+            color: 'emerald',
+            route: 'library'
+          });
+          showToast(`Your problem "${title}" was approved!`, 'success');
+        }
         if (window.CodeForgeAPI && CodeForgeAPI.getProblems) {
           CodeForgeAPI.getProblems({ tab: 'all' }).then(apiProblems => {
             if (Array.isArray(apiProblems) && CodeForgeAPI.isOnline && CodeForgeAPI.isOnline()) {
@@ -142,7 +191,7 @@ window.CodeForgeApp = (function () {
               }));
               updateLibraryStats();
               renderProblemTable();
-              if (typeof renderNotificationDropdown === 'function') renderNotificationDropdown();
+              renderNotificationsList();
             }
           }).catch(() => {});
         }
@@ -1484,12 +1533,52 @@ window.CodeForgeApp = (function () {
     }).join('');
   }
 
+  function getUserNotifStorageKey() {
+    const u = getStoredUser();
+    const uid = (u && (u.id || u.username)) ? String(u.id || u.username) : 'guest';
+    return `codeforge_user_notifs_${uid}`;
+  }
+
+  function getUserNotifications() {
+    try {
+      const raw = localStorage.getItem(getUserNotifStorageKey());
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function pushUserNotification(notif) {
+    try {
+      const list = getUserNotifications();
+      list.unshift({
+        ...notif,
+        ts: Date.now()
+      });
+      localStorage.setItem(getUserNotifStorageKey(), JSON.stringify(list.slice(0, 15)));
+      const dot = document.getElementById('notif-unread-dot');
+      if (dot) dot.classList.remove('hidden');
+    } catch (_) {}
+  }
+
   function renderNotificationsList() {
     const listEl = document.getElementById('notifications-list');
     if (!listEl) return;
 
     const myProbs = (CodeForgeData.problems || []).filter(p => p.isMine);
     const items = [];
+
+    // Prepend persisted moderation notifications (e.g. rejected/approved problems & discussions)
+    getUserNotifications().forEach(n => {
+      items.push({
+        title: n.title || 'Notification',
+        sub: n.sub || '',
+        badge: n.badge || 'Notice',
+        color: n.color || 'rose',
+        action: () => navigate(n.route || 'library')
+      });
+    });
 
     myProbs.forEach(p => {
       if (p.moderationStatus === 'PENDING') {

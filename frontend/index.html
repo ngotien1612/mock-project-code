@@ -1164,13 +1164,6 @@
               class="border-b border-gray-200 px-4 flex items-center gap-6 pt-2 text-xs font-medium text-gray-500 flex-shrink-0">
               <button id="ide-tab-description"
                 class="pb-2.5 border-b-2 border-emerald-600 text-emerald-800 font-semibold cursor-pointer">Description</button>
-              <button id="ide-tab-editorial"
-                class="pb-2.5 border-b-2 border-transparent hover:text-gray-800 cursor-pointer">Editorial</button>
-              <button onclick="CodeForgeApp.navigate('community')"
-                class="pb-2.5 border-b-2 border-transparent hover:text-gray-800 transition">Community &amp;
-                Solutions</button>
-              <button onclick="CodeForgeApp.navigate('notes')"
-                class="pb-2.5 border-b-2 border-transparent hover:text-gray-800 transition">My Notes</button>
               <button id="ide-tab-submissions"
                 class="pb-2.5 border-b-2 border-transparent hover:text-gray-800 cursor-pointer">Submissions</button>
             </div>
@@ -2871,9 +2864,9 @@ Return the answer in any order.
             </div>
             <div class="space-y-1.5">
               <label class="block text-xs font-bold text-gray-700">Rejection Reason <span
-                  class="text-rose-500">*</span></label>
+                  class="text-gray-400 font-normal">(optional)</span></label>
               <textarea id="admin-reject-reason-input" rows="4"
-                placeholder="Explain clearly why this submission is rejected so the author can improve it..."
+                placeholder="Optional: explain why this submission is rejected..."
                 class="w-full p-3 text-xs rounded-lg border border-[#d1d9d4] focus:outline-none focus:ring-1 focus:ring-rose-500 text-gray-800"></textarea>
               <p class="text-[11px] text-gray-400">The author will be able to see this reason in their submission
                 library or discussion view.</p>

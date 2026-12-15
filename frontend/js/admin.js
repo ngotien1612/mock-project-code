@@ -791,10 +791,6 @@
     if (!currentRejectTarget) return;
     const reasonInput = document.getElementById('admin-reject-reason-input');
     const reason = (reasonInput ? reasonInput.value : '').trim();
-    if (!reason) {
-      if (window.CodeForgeApp) CodeForgeApp.showToast('Please provide a reason for rejection.', 'warn');
-      return;
-    }
 
     const { type, id } = currentRejectTarget;
     try {
