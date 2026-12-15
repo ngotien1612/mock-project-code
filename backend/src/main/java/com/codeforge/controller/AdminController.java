@@ -5,6 +5,7 @@ import com.codeforge.dto.FeedbackDto;
 import com.codeforge.service.AdminService;
 import com.codeforge.service.FeedbackService;
 import com.codeforge.service.ModerationEventService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -49,7 +50,9 @@ public class AdminController {
      * Live Server-Sent Events (SSE) stream pushing moderation updates to Admins in real time.
      */
     @GetMapping(value = "/moderation/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamModerationEvents() {
+    public SseEmitter streamModerationEvents(HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-cache, no-transform");
+        response.setHeader("X-Accel-Buffering", "no");
         return moderationEventService.subscribeAdmin();
     }
 

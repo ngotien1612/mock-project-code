@@ -233,7 +233,31 @@ window.CodeForgeCommunity = (function () {
       return;
     }
 
-    communityStream.addEventListener('community-update', () => {
+    communityStream.addEventListener('community-update', (event) => {
+      let payload = {};
+      try {
+        payload = event && event.data ? JSON.parse(event.data) : {};
+      } catch (_) {}
+
+      // Immediately prune deleted discussions from memory & localStorage cache
+      const deletedId = payload.eventType === 'DISCUSSION_DELETED'
+        ? payload.id
+        : (payload.eventType === 'CONTENT_REMOVED' && payload.reportType === 'DISCUSSION' ? payload.targetId : null);
+
+      if (deletedId !== null && deletedId !== undefined) {
+        const prevLen = posts.length;
+        posts = posts.filter(p => String(p.id) !== String(deletedId));
+        if (posts.length !== prevLen) {
+          saveDiscussionsToStorage();
+          if (currentViewingPostId !== null && String(currentViewingPostId) === String(deletedId)) {
+            closeViewModal();
+          }
+          if (isCommunityViewActive()) {
+            renderDiscussions();
+          }
+        }
+      }
+
       if (isCommunityViewActive()) {
         pendingSilentRefresh = false;
         loadDiscussions();
@@ -1188,9 +1212,8 @@ window.CodeForgeCommunity = (function () {
       }
     } catch (err) {
       console.error('Failed to submit report:', err);
-      closeReportModal();
       if (window.CodeForgeApp) {
-        CodeForgeApp.showToast('Report submitted successfully.', 'info');
+        CodeForgeApp.showToast('Failed to submit report: ' + (err.message || 'Please try again.'), 'warn');
       }
     }
   }

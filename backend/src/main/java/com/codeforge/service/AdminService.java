@@ -12,6 +12,8 @@ import com.codeforge.exception.ApiException;
 import com.codeforge.repository.CommunityReportRepository;
 import com.codeforge.repository.DiscussionReplyRepository;
 import com.codeforge.repository.DiscussionRepository;
+import com.codeforge.repository.DiscussionReplyUpvoteRepository;
+import com.codeforge.repository.DiscussionUpvoteRepository;
 import com.codeforge.repository.ExerciseRepository;
 import com.codeforge.repository.PageVisitLogRepository;
 import com.codeforge.repository.SubmissionRepository;
@@ -42,6 +44,8 @@ public class AdminService {
         private final ExerciseRepository exerciseRepository;
         private final DiscussionRepository discussionRepository;
         private final DiscussionReplyRepository discussionReplyRepository;
+        private final DiscussionUpvoteRepository discussionUpvoteRepository;
+        private final DiscussionReplyUpvoteRepository discussionReplyUpvoteRepository;
         private final CommunityReportRepository communityReportRepository;
         private final SubmissionRepository submissionRepository;
         private final com.codeforge.repository.FeedbackRepository feedbackRepository;
@@ -333,18 +337,23 @@ public class AdminService {
                         discussionRepository.findById(targetId).ifPresent(disc -> {
                                 if (disc.getReplies() != null) {
                                         for (DiscussionReply rep : disc.getReplies()) {
+                                                discussionReplyUpvoteRepository.deleteByReplyId(rep.getId());
                                                 communityReportRepository.deleteByReportTypeAndTargetId("REPLY", rep.getId());
                                         }
                                 }
+                                discussionUpvoteRepository.deleteByDiscussionId(disc.getId());
                                 discussionRepository.delete(disc);
+                                discussionRepository.flush();
                         });
                         communityReportRepository.deleteByReportTypeAndTargetId("DISCUSSION", targetId);
                 } else if ("REPLY".equalsIgnoreCase(type)) {
                         discussionReplyRepository.findById(targetId).ifPresent(rep -> {
+                                discussionReplyUpvoteRepository.deleteByReplyId(rep.getId());
                                 if (rep.getDiscussion() != null && rep.getDiscussion().getReplies() != null) {
                                         rep.getDiscussion().getReplies().remove(rep);
                                 }
                                 discussionReplyRepository.delete(rep);
+                                discussionReplyRepository.flush();
                         });
                         communityReportRepository.deleteByReportTypeAndTargetId("REPLY", targetId);
                 }
@@ -371,11 +380,14 @@ public class AdminService {
                 String title = discussion.getTitle() != null ? discussion.getTitle() : "";
                 if (discussion.getReplies() != null) {
                         for (DiscussionReply rep : discussion.getReplies()) {
+                                discussionReplyUpvoteRepository.deleteByReplyId(rep.getId());
                                 communityReportRepository.deleteByReportTypeAndTargetId("REPLY", rep.getId());
                         }
                 }
+                discussionUpvoteRepository.deleteByDiscussionId(id);
                 communityReportRepository.deleteByReportTypeAndTargetId("DISCUSSION", id);
                 discussionRepository.delete(discussion);
+                discussionRepository.flush();
 
                 Map<String, Object> payload = Map.of(
                                 "id", id,
