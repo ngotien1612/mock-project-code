@@ -1813,6 +1813,10 @@ window.CodeForgeApp = (function () {
       if (window.CodeForgeAPI && CodeForgeAPI.getProblems) {
         CodeForgeAPI.getProblems({ tab }).then(apiProblems => {
           if (Array.isArray(apiProblems)) {
+            if (tab === 'my') {
+              const myIds = new Set(apiProblems.map(ap => ap.id));
+              CodeForgeData.problems.forEach(p => { p.isMine = myIds.has(p.id); });
+            }
             apiProblems.forEach(ap => {
               const idx = CodeForgeData.problems.findIndex(p => p.id === ap.id);
               if (idx >= 0) {

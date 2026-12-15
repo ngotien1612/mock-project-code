@@ -353,11 +353,14 @@ window.CodeForgeAPI = (function () {
         console.warn("Failed to fetch notes from API, using fallback.", e);
       }
     }
+    if (isAuthenticated()) {
+      return [];
+    }
     const stored = localStorage.getItem('codeforge_notes');
     if (stored) {
       try { return JSON.parse(stored); } catch (_) {}
     }
-    return (window.CodeForgeData && window.CodeForgeData.initialNotes) ? [...window.CodeForgeData.initialNotes] : [];
+    return [];
   }
 
   async function createNote(payload) {
