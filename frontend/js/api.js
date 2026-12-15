@@ -762,7 +762,7 @@ window.CodeForgeAPI = (function () {
     await checkBackend();
     if (isBackendOnline) {
       try {
-        const res = await fetch(`${API_BASE}/admin/feedbacks`, { headers: getAuthHeaders() });
+        const res = await fetch(`${API_BASE}/admin/feedbacks`, { headers: getAuthHeaders(), cache: 'no-store' });
         if (res.ok) return await res.json();
       } catch (e) {
         console.warn("Failed to fetch feedbacks from admin API, using fallback.", e);

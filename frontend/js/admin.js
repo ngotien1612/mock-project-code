@@ -863,7 +863,10 @@
   async function loadFeedbacks() {
     if (!window.CodeForgeAPI || !CodeForgeAPI.getAdminFeedbacks) return;
     try {
-      feedbacksList = await CodeForgeAPI.getAdminFeedbacks();
+      const fetched = await CodeForgeAPI.getAdminFeedbacks();
+      feedbacksList = Array.isArray(fetched) ? fetched : [];
+      const fbBadge = document.getElementById('tab-admin-feedbacks-count');
+      if (fbBadge) fbBadge.textContent = feedbacksList.length;
       renderFeedbacksTable();
     } catch (err) {
       console.warn('Failed to load feedbacks:', err);
