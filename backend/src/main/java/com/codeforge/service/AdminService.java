@@ -16,7 +16,6 @@ import com.codeforge.repository.DiscussionReplyUpvoteRepository;
 import com.codeforge.repository.DiscussionUpvoteRepository;
 import com.codeforge.repository.ExerciseRepository;
 import com.codeforge.repository.SavedExerciseRepository;
-import com.codeforge.repository.SubmissionRepository;
 import com.codeforge.repository.PageVisitLogRepository;
 import com.codeforge.repository.SubmissionRepository;
 import com.codeforge.repository.UserLoginLogRepository;
@@ -46,7 +45,6 @@ public class AdminService {
         private final UserRepository userRepository;
         private final ExerciseRepository exerciseRepository;
         private final SavedExerciseRepository savedExerciseRepository;
-        private final SubmissionRepository submissionRepository;
         private final DiscussionRepository discussionRepository;
         private final DiscussionReplyRepository discussionReplyRepository;
         private final DiscussionUpvoteRepository discussionUpvoteRepository;
